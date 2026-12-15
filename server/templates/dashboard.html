@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="cards">
+  <div class="card">
+    <div class="label">Kotak</div>
+    <div class="value" id="online">-</div>
+    <div class="sub" id="ip"></div>
+  </div>
+  <div class="card">
+    <div class="label">Pintu</div>
+    <div class="value" id="pintu">-</div>
+    <div class="sub" id="lastEvent"></div>
+  </div>
+  <div class="card action">
+    <button id="btnOpen" class="primary">Buka pintu</button>
+    <div class="sub">Buka kunci dari jarak jauh</div>
+  </div>
+</section>
+
+<h2>Scan terakhir</h2>
+<div id="scans" class="scans"><p class="empty">Belum ada scan. Taruh label lalu tekan tombol di kotak.</p></div>
+
+<h2>Kejadian pintu</h2>
+<ul id="events" class="events"><li class="empty">Belum ada kejadian</li></ul>
+{% endblock %}
+
+{% block script %}
+<script>
+const HASIL = {
+  open:   ['ok',   'Pintu dibuka'],
+  reject: ['bad',  'Ditolak'],
+  none:   ['warn', 'Tidak terbaca'],
+};
+const EVENT = {
+  door_open: 'Pintu dibuka', door_closed: 'Pintu ditutup & terkunci',
+  forced_open: '⚠️ Pintu dibuka tanpa scan', timeout: 'Pintu tidak dibuka, terkunci lagi',
+  manual_open: 'Buka pintu dari website', ping: 'Uji kabel: kamera menerima PING',
+};
+
+async function refresh() {
+  try {
+    const [st, scans] = await Promise.all([
+      fetch('/api/status').then(r => r.json()),
+      fetch('/api/scans?limit=12').then(r => r.json()),
+    ]);
+    const semua = st.online && st.utama_online;
+    $('#online').textContent = semua ? '🟢 Online' : (st.online || st.utama_online) ? '🟡 Sebagian' : '🔴 Offline';
+    $('#ip').innerHTML =
+      `Kamera: ${st.online ? '🟢' : '🔴'} ${esc(st.ip || '-')}<br>` +
+      `ESP32 utama: ${st.utama_online ? '🟢' : '🔴'} ${esc(st.utama_ip || '-')}`;
+    $('#pintu').textContent = st.pintu;
+    $('#lastEvent').textContent = st.events.length ? jam(st.events[0].waktu) : '';
+
+    $('#events').innerHTML = st.events.length
+      ? st.events.map(e => `<li><span>${esc(EVENT[e.jenis] || e.jenis)}</span><time>${jam(e.waktu)}</time></li>`).join('')
+      : '<li class="empty">Belum ada kejadian</li>';
+
+    $('#scans').innerHTML = scans.length ? scans.map(s => {
+      const [cls, teks] = HASIL[s.hasil] || ['warn', s.hasil];
+      const kode = s.kode.length
+        ? s.kode.map(k => `<code>${esc(k.text)}</code> <small>${esc(k.format)}</small>`).join('<br>')
+        : '<small>tidak ada kode</small>';
+      return `<article class="scan">
+        <a href="/foto/${encodeURIComponent(s.foto)}" target="_blank"><img src="/foto/${encodeURIComponent(s.foto)}" loading="lazy" alt="foto scan"></a>
+        <div>
+          <span class="badge ${cls}">${teks}</span>
+          <div class="sub">${jam(s.waktu)} · ${esc(s.alasan)}</div>
+          <div class="kode">${kode}</div>
+        </div>
+      </article>`;
+    }).join('') : '<p class="empty">Belum ada scan. Taruh label lalu tekan tombol di kotak.</p>';
+  } catch (e) {
+    $('#online').textContent = 'Server tidak merespon';
+  }
+}
+
+$('#btnOpen').onclick = async () => {
+  const r = await fetch('/api/open', { method: 'POST' });
+  const d = await r.json();
+  d.ok ? toast('Perintah buka dikirim ke kotak') : toast(d.error, true);
+  refresh();
+};
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+{% endblock %}

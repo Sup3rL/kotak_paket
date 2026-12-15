@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kotak Paket Cerdas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <div class="brand">📦 Kotak Paket Cerdas</div>
+    <nav>
+      <a href="/" class="{{ 'on' if active == 'dashboard' }}">Dashboard</a>
+      <a href="/resi" class="{{ 'on' if active == 'resi' }}">Resi</a>
+    </nav>
+  </header>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <div id="toast"></div>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const jam = (iso) => iso ? new Date(iso).toLocaleString('id-ID',
+      { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-';
+    function toast(msg, bad) {
+      const t = $('#toast');
+      t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+      clearTimeout(t._h); t._h = setTimeout(() => t.className = '', 3000);
+    }
+  </script>
+  {% block script %}{% endblock %}
+</body>
+</html>

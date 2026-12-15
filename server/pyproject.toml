@@ -1,0 +1,10 @@
+[project]
+name = "kotak-paket-server"
+version = "0.1.0"
+description = "Server laptop untuk Kotak Paket Cerdas: baca QR/barcode dari foto ESP32-CAM dan kelola resi"
+requires-python = ">=3.11"
+dependencies = [
+    "flask>=3.0",
+    "pillow>=10.0",
+    "zxing-cpp>=2.2",
+]
