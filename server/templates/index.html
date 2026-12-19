@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kotak Paket Cerdas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ================= BAND ATAS ================= -->
+<header class="top band">
+  <div class="top-row">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M24 4 44 14v20L24 44 4 34V14Z" fill="#f3d9b1"/>
+        <path d="M24 24 44 14v20L24 44Z" fill="#a8743f"/>
+        <path d="M24 24 4 14v20l20 10Z" fill="#c99a62"/>
+        <path d="M14 9l20 10v7l-4 2v-7L10 11Z" fill="#7a5128" opacity=".55"/>
+      </svg>
+      <div>
+        <h1>Kotak Paket</h1>
+        <p id="clock">-</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="chip" id="chipCam"><i></i><b>Kamera</b></span>
+      <span class="chip" id="chipMain"><i></i><b>ESP32<span class="hide-sm"> utama</span></b></span>
+      <button id="btnOpen" class="btn-dark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 9.6-2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="4" y="11" width="16" height="10" rx="2.5" fill="currentColor"/></svg>
+        Buka pintu
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- ================= LAYAR PERTAMA ================= -->
+<main>
+<section class="band first">
+  <figure class="shot" id="shot">
+    <div class="shot-img" id="shotImg">
+      <div class="shot-empty">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="16" width="52" height="38" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="35" r="10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22 16l4-7h12l4 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+        <p>Belum ada foto. Dekatkan label resi ke kamera kotak.</p>
+      </div>
+    </div>
+    <figcaption class="label-strip" id="strip">
+      <div class="strip-main">
+        <span class="strip-verdict" id="verdict">Menunggu scan</span>
+        <span class="strip-code" id="code">—</span>
+      </div>
+      <div class="strip-side">
+        <span id="why">Foto terbaru dari kamera muncul di sini</span>
+        <span id="when"></span>
+      </div>
+      <div class="barcode" aria-hidden="true"></div>
+    </figcaption>
+  </figure>
+
+  <article class="door card" id="door">
+    <div class="door-top">
+    <svg class="parcel" id="parcel" viewBox="0 0 220 180" aria-hidden="true">
+      <ellipse cx="110" cy="164" rx="82" ry="10" class="p-shadow"/>
+      <!-- badan kotak -->
+      <path d="M30 70 110 96v66L30 136Z" class="p-left"/>
+      <path d="M190 70 110 96v66l80-26Z" class="p-right"/>
+      <path d="M110 96v66" class="p-edge"/>
+      <!-- tutup tertutup -->
+      <g class="lid-closed">
+        <path d="M30 70 110 44l80 26-80 26Z" class="p-top"/>
+        <path d="M70 57l80 26" class="p-tape"/>
+        <path d="M110 96v20" class="p-tape-v"/>
+      </g>
+      <!-- tutup terbuka -->
+      <g class="lid-open">
+        <path d="M110 96 30 70 110 44l80 26Z" class="p-inside"/>
+        <path d="M30 70 8 34 86 10l24 34Z" class="p-flap-l"/>
+        <path d="M190 70l22-36-78-24-24 34Z" class="p-flap-r"/>
+      </g>
+      <!-- gembok -->
+      <g class="lock" transform="translate(132 106)">
+        <path d="M6 12V7a8 8 0 0 1 16 0v5" fill="none" stroke-width="4.5" stroke-linecap="round" class="lock-shackle"/>
+        <rect x="0" y="11" width="28" height="22" rx="5" class="lock-body"/>
+        <circle cx="14" cy="21" r="3" class="lock-hole"/>
+      </g>
+    </svg>
+    <div class="door-state">
+      <p class="door-kicker">Pintu kotak</p>
+      <h2 id="doorState">—</h2>
+      <p class="door-sub" id="doorSub">Menunggu kabar dari kotak</p>
+    </div>
+    </div>
+    <div class="door-events">
+      <h3 class="mini-head">Kejadian terakhir</h3>
+      <ol class="timeline" id="events"><li class="empty">Belum ada kejadian.</li></ol>
+    </div>
+    <dl class="stats">
+      <div><dt>Menunggu</dt><dd id="stWait">0</dd></div>
+      <div><dt>Diterima hari ini</dt><dd id="stToday">0</dd></div>
+      <div><dt>Scan hari ini</dt><dd id="stScans">0</dd></div>
+    </dl>
+  </article>
+</section>
+
+<!-- ================= RESI & RIWAYAT ================= -->
+<section class="band grid2">
+  <article class="card" id="resiCard">
+    <div class="head">
+      <h3>Resi paket</h3>
+      <span class="count" id="resiCount"></span>
+    </div>
+    <form id="form" class="add" autocomplete="off">
+      <label class="field">
+        <span>Nomor resi</span>
+        <input id="inNomor" name="nomor" placeholder="SPXID06166265208C" required>
+      </label>
+      <label class="field">
+        <span>Catatan</span>
+        <input id="inCatatan" name="catatan" placeholder="Sepatu, buku, ...">
+      </label>
+      <button class="btn-accent">Tambah resi</button>
+    </form>
+    <div class="seg" id="tabs" role="tablist">
+      <button data-f="aktif" class="on">Menunggu</button>
+      <button data-f="terpakai">Sudah diterima</button>
+      <button data-f="semua">Semua</button>
+    </div>
+    <ul class="resi" id="resiList"><li class="empty">Memuat…</li></ul>
+    <p class="hint">Setiap resi hanya bisa membuka pintu satu kali.</p>
+  </article>
+
+  <article class="card">
+    <div class="head">
+      <h3>Riwayat scan</h3>
+      <span class="count" id="scanCount"></span>
+    </div>
+    <div class="thumbs" id="scans"><p class="empty">Belum ada scan sebelumnya.</p></div>
+  </article>
+</section>
+</main>
+
+<footer class="band foot">Kotak Paket Cerdas · server lokal di laptop · data tersimpan di <code>server/data/</code></footer>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+  const $ = (s) => document.querySelector(s);
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const foto = (n) => '/foto/' + encodeURIComponent(n);
+  const jam = (iso) => new Date(iso).toLocaleString('id-ID',
+    { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const hariIni = (iso) => iso && new Date(iso).toDateString() === new Date().toDateString();
+
+  function lalu(iso) {
+    if (!iso) return '';
+    const d = (Date.now() - new Date(iso)) / 1000;
+    if (d < 45) return 'baru saja';
+    if (d < 3600) return Math.round(d / 60) + ' menit lalu';
+    if (d < 86400) return Math.round(d / 3600) + ' jam lalu';
+    return jam(iso);
+  }
+
+  function toast(msg, bad) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'show' + (bad ? ' bad' : '');
+    clearTimeout(t._h);
+    t._h = setTimeout(() => (t.className = ''), 3200);
+  }
+
+  const HASIL = {
+    open:   { cls: 'ok',   big: 'Diterima',      small: 'Diterima' },
+    reject: { cls: 'bad',  big: 'Ditolak',       small: 'Ditolak' },
+    none:   { cls: 'warn', big: 'Tidak terbaca', small: 'Tak terbaca' },
+  };
+  const EVENT = {
+    door_open:   ['ok',   'Pintu dibuka kurir'],
+    door_closed: ['calm', 'Pintu ditutup dan terkunci'],
+    forced_open: ['bad',  'Pintu dibuka tanpa scan'],
+    timeout:     ['calm', 'Pintu tidak dibuka, terkunci lagi'],
+    manual_open: ['info', 'Dibuka dari website'],
+    ping:        ['info', 'Uji kabel ke kamera berhasil'],
+    cam_gagal:   ['bad',  'Kamera gagal mengirim foto (WiFi)'],
+  };
+
+  let resiData = [], filter = 'aktif', scansData = [];
+
+  // ---------- status, foto, kejadian ----------
+  function chip(el, ok) { el.className = 'chip ' + (ok ? 'on' : 'off'); }
+
+  function renderDoor(pintu, events) {
+    const door = $('#door');
+    let mode = 'closed', title = 'Terkunci', sub = 'Paket di dalam aman';
+    if (pintu.includes('tanpa izin')) { mode = 'alert'; title = 'Dibuka paksa'; sub = 'Pintu dibuka tanpa scan resi'; }
+    else if (pintu.includes('terbuka')) { mode = 'open'; title = 'Terbuka'; sub = 'Kurir sedang menaruh paket'; }
+    else if (pintu === 'tidak diketahui') { title = 'Belum ada kabar'; sub = 'Menunggu ESP32 utama'; }
+    door.className = 'door card ' + mode;
+    $('#doorState').textContent = title;
+    $('#doorSub').textContent = events.length ? `${sub} · ${lalu(events[0].waktu)}` : sub;
+  }
+
+  function renderShot(scans) {
+    if (!scans.length) return;
+    const s = scans[0], h = HASIL[s.hasil] || HASIL.none;
+    const kode = s.resi || (s.kode[0] && s.kode[0].text);
+    $('#shot').className = 'shot ' + h.cls;
+    const img = $('#shotImg');
+    if (img.dataset.foto !== s.foto) {
+      img.dataset.foto = s.foto;
+      img.innerHTML = `<a href="${foto(s.foto)}" target="_blank" rel="noopener"><img src="${foto(s.foto)}" alt="Foto scan terakhir"></a>`;
+    }
+    $('#verdict').textContent = h.big;
+    $('#code').textContent = kode || 'Tidak ada kode';
+    $('#code').classList.toggle('none', !kode);
+    $('#why').textContent = s.alasan;
+    $('#when').textContent = `${jam(s.waktu)} · ${lalu(s.waktu)}`;
+  }
+
+  function renderThumbs(scans) {
+    const rest = scans.slice(1);
+    $('#scanCount').textContent = rest.length ? `${rest.length} sebelumnya` : '';
+    $('#scans').innerHTML = rest.length ? rest.map((s) => {
+      const h = HASIL[s.hasil] || HASIL.none;
+      const kode = s.resi || (s.kode[0] && s.kode[0].text);
+      return `<a class="thumb ${h.cls}" href="${foto(s.foto)}" target="_blank" rel="noopener" title="${esc(s.alasan)}">
+        <img src="${foto(s.foto)}" loading="lazy" alt="">
+        <span class="t-verdict">${h.small}</span>
+        <span class="t-code${kode ? '' : ' none'}" title="${esc(kode || '')}">${kode ? esc(kode) : 'Tidak ada kode'}</span>
+        <span class="t-time">${lalu(s.waktu)}</span>
+      </a>`;
+    }).join('') : '<p class="empty">Belum ada scan sebelumnya.</p>';
+  }
+
+  function renderStats() {
+    $('#stWait').textContent = resiData.filter((r) => r.status === 'aktif').length;
+    $('#stToday').textContent = resiData.filter((r) => hariIni(r.dipakai)).length;
+    $('#stScans').textContent = scansData.filter((s) => hariIni(s.waktu)).length;
+  }
+
+  async function refresh() {
+    try {
+      const [st, scans] = await Promise.all([
+        fetch('/api/status').then((r) => r.json()),
+        fetch('/api/scans?limit=9').then((r) => r.json()),
+      ]);
+      scansData = scans;
+      chip($('#chipCam'), st.online);
+      chip($('#chipMain'), st.utama_online);
+      renderDoor(st.pintu, st.events);
+      renderShot(scans);
+      renderThumbs(scans);
+      renderStats();
+      $('#events').innerHTML = st.events.length ? st.events.slice(0, 7).map((e) => {
+        const [cls, txt] = EVENT[e.jenis] || ['calm', e.jenis];
+        return `<li class="${cls}"><span class="dot"></span><span class="ev">${esc(txt)}</span><time>${lalu(e.waktu)}</time></li>`;
+      }).join('') : '<li class="empty">Belum ada kejadian.</li>';
+    } catch (e) {
+      chip($('#chipCam'), false);
+      chip($('#chipMain'), false);
+    }
+  }
+
+  // ---------- resi ----------
+  async function loadResi() {
+    try {
+      resiData = await fetch('/api/resi').then((r) => r.json());
+      renderResi();
+      renderStats();
+    } catch (e) { /* server sedang restart */ }
+  }
+
+  function renderResi() {
+    const aktif = resiData.filter((r) => r.status === 'aktif').length;
+    $('#resiCount').textContent = `${aktif} menunggu · ${resiData.length - aktif} diterima`;
+    const list = filter === 'semua' ? resiData : resiData.filter((r) => r.status === filter);
+    $('#resiList').innerHTML = list.length ? list.map((r) => `
+      <li class="${r.status}">
+        <span class="r-icon" aria-hidden="true"></span>
+        <div class="r-text">
+          <code>${esc(r.nomor)}</code>
+          <span>${r.catatan ? esc(r.catatan) + ' · ' : ''}${r.status === 'aktif'
+            ? 'ditambahkan ' + lalu(r.dibuat) : 'diterima ' + lalu(r.dipakai)}</span>
+        </div>
+        <button class="del" type="button" aria-label="Hapus resi ${esc(r.nomor)}" data-id="${r.id}" data-nomor="${esc(r.nomor)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+        </button>
+      </li>`).join('')
+      : `<li class="empty">${filter === 'aktif'
+          ? 'Tidak ada paket yang ditunggu. Tambahkan nomor resi di atas.'
+          : 'Belum ada resi di sini.'}</li>`;
+  }
+
+  $('#tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    filter = b.dataset.f;
+    document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    renderResi();
+  });
+
+  $('#resiList').addEventListener('click', async (e) => {
+    const b = e.target.closest('.del');
+    if (!b || !confirm(`Hapus resi ${b.dataset.nomor}?`)) return;
+    await fetch(`/api/resi/${b.dataset.id}`, { method: 'DELETE' });
+    toast('Resi dihapus');
+    loadResi();
+  });
+
+  $('#form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const d = await fetch('/api/resi', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nomor: f.nomor.value, catatan: f.catatan.value }),
+    }).then((r) => r.json()).catch(() => ({ error: 'Server tidak merespon' }));
+    if (d.ok) { toast(`Resi ${d.nomor} ditambahkan`); f.reset(); f.nomor.focus(); loadResi(); }
+    else toast(d.error, true);
+  });
+
+  $('#btnOpen').addEventListener('click', async () => {
+    const b = $('#btnOpen');
+    b.disabled = true;
+    const d = await fetch('/api/open', { method: 'POST' }).then((r) => r.json())
+      .catch(() => ({ error: 'Server tidak merespon' }));
+    d.ok ? toast('Perintah buka dikirim ke kotak') : toast(d.error, true);
+    setTimeout(() => (b.disabled = false), 1500);
+    refresh();
+  });
+
+  function tick() {
+    $('#clock').textContent = new Date().toLocaleString('id-ID',
+      { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // garis barcode hiasan di label
+  $('.barcode').innerHTML = Array.from({ length: 34 }, (_, i) =>
+    `<i style="width:${[1, 2, 3, 1, 2][i % 5]}px"></i>`).join('');
+
+  tick(); refresh(); loadResi();
+  setInterval(refresh, 1000);
+  setInterval(loadResi, 5000);
+  setInterval(tick, 30000);
+}
+</script>
+</body>
+</html>

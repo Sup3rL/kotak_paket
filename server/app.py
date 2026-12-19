@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory
 
 import db
 from decoder import decode
@@ -27,7 +27,7 @@ app = Flask(__name__)
 db.init()
 
 box = {"ip": None, "last_seen": 0.0, "pintu": "tidak diketahui",
-       "utama_ip": None, "utama_seen": 0.0, "open_at": 0.0}
+       "utama_ip": None, "utama_seen": 0.0, "open_at": 0.0, "gagal_at": 0.0}
 PINTU = {
     "door_open": "terbuka",
     "forced_open": "dibuka tanpa izin",
@@ -63,6 +63,14 @@ def api_scan():
         app.logger.warning("Gagal membaca foto: %s", e)
         kode = []
 
+    coba = request.args.get("coba", type=int, default=1)    # foto ke-berapa dalam satu scan
+    dari = request.args.get("dari", type=int, default=1)
+    if not kode and coba < dari:
+        # Belum foto terakhir: minta ESP32-CAM memotret lagi. Tidak dicatat sebagai scan,
+        # jadi ESP32 utama tetap menunggu dan dashboard tidak penuh "tidak terbaca".
+        app.logger.info("Scan %s -> tidak terbaca, foto %d/%d, potret lagi", nama, coba, dari)
+        return jsonify(result="ulang", resi="", code="", alasan="Tidak terbaca, potret lagi")
+
     if not kode:
         hasil, resi, alasan = "none", None, "Tidak ada QR/barcode terbaca"
     else:
@@ -84,8 +92,11 @@ def api_hello():
 
 @app.post("/api/event")
 def api_event():
-    seen()
     jenis = (request.get_json(silent=True) or {}).get("jenis", "")
+    if jenis in ("ping", "cam_gagal"):       # dari ESP32-CAM; event pintu dari ESP32 utama
+        seen()
+    if jenis == "cam_gagal":                 # foto gagal dikirim: ESP32 utama berhenti menunggu
+        box["gagal_at"] = time.time()
     if not jenis:
         return jsonify(ok=False), 400
     db.add_event(jenis)
@@ -99,8 +110,9 @@ def api_box():
     """Ditanya ESP32 utama tiap 1 dtk. ?last=<id scan terakhir yang sudah diproses>.
 
     Jawaban dibuat datar supaya mudah dibaca ESP32:
-      {"last_id": 12, "id": 12, "hasil": "open|reject|none|", "code": "...", "open": 0|1}
+      {"last_id": 12, "id": 12, "hasil": "open|reject|none|", "code": "...", "open": 0|1, "gagal": 0|1}
     hasil kosong = tidak ada scan baru. open 1 = website meminta buka pintu.
+    gagal 1 = ESP32-CAM tidak berhasil mengirim foto.
     """
     box["utama_seen"] = time.time()
     box["utama_ip"] = request.remote_addr
@@ -117,21 +129,29 @@ def api_box():
         if time.time() - box["open_at"] < OPEN_BERLAKU:
             buka = 1
         box["open_at"] = 0.0                 # sekali ambil, lalu hapus
-    return jsonify(last_id=last_id, id=last_id, hasil=hasil, code=code[:40], open=buka)
+    gagal = 0
+    if box["gagal_at"]:
+        gagal = int(time.time() - box["gagal_at"] < OPEN_BERLAKU)
+        box["gagal_at"] = 0.0
+    return jsonify(last_id=last_id, id=last_id, hasil=hasil, code=code[:40], open=buka, gagal=gagal)
 
 
 # ================== API UNTUK WEBSITE / APP ==================
 @app.get("/api/status")
 def api_status():
     online = time.time() - box["last_seen"] < ONLINE_SECONDS
+    events = db.list_events(10)
+    pintu = box["pintu"]
+    if pintu == "tidak diketahui":            # server baru start: pakai kejadian pintu terakhir
+        pintu = next((PINTU[e["jenis"]] for e in events if e["jenis"] in PINTU), pintu)
     return jsonify(
         online=online,
         ip=box["ip"],
         utama_online=time.time() - box["utama_seen"] < UTAMA_ONLINE_SECONDS,
         utama_ip=box["utama_ip"],
         last_seen=int(box["last_seen"]) or None,
-        pintu=box["pintu"],
-        events=db.list_events(10),
+        pintu=pintu,
+        events=events,
     )
 
 
@@ -173,13 +193,13 @@ def foto(nama: str):
 
 # ================== HALAMAN WEB ==================
 @app.get("/")
-def page_dashboard():
-    return render_template("dashboard.html", active="dashboard")
+def page_index():
+    return render_template("index.html")
 
 
 @app.get("/resi")
-def page_resi():
-    return render_template("resi.html", active="resi")
+def page_resi():                             # halaman lama: semuanya sekarang di halaman depan
+    return redirect("/")
 
 
 def lan_ip() -> str:

@@ -70,7 +70,7 @@ status = client.get("/api/resi").get_json()
 semua.append(sum(1 for x in status if x["status"] == "terpakai") == 3)
 semua.append(client.post("/api/event", json={"jenis": "door_open"}).get_json()["ok"])
 semua.append(client.get("/api/status").get_json()["pintu"] == "terbuka")
-semua.append(client.get("/").status_code == 200 and client.get("/resi").status_code == 200)
+semua.append(client.get("/").status_code == 200 and client.get("/resi").status_code == 302)
 
 # ---- /api/box: cara ESP32 utama mengambil hasil & perintah buka ----
 def box(last):
@@ -86,6 +86,24 @@ semua.append(client.post("/api/open").get_json()["ok"])   # website: Buka pintu
 semua.append(box(b["last_id"])["open"] == 1)
 semua.append(box(b["last_id"])["open"] == 0)         # perintah buka hanya sekali
 print(f"{'LULUS' if all(semua[-6:]) else 'GAGAL'}  /api/box hasil + buka pintu dari website")
+
+semua.append(box(b["last_id"])["gagal"] == 0)
+semua.append(client.post("/api/event", json={"jenis": "cam_gagal"}).get_json()["ok"])
+semua.append(box(b["last_id"])["gagal"] == 1)       # kamera gagal kirim foto
+semua.append(box(b["last_id"])["gagal"] == 0)       # hanya sekali
+print(f"{'LULUS' if all(semua[-4:]) else 'GAGAL'}  /api/box kamera gagal mengirim foto")
+
+# ---- foto ulang: tidak terbaca di foto 1-2 dari 3 -> "ulang", tanpa dicatat sebagai scan ----
+def scan_ke(data: bytes, coba: int, dari: int = 3) -> dict:
+    return client.post(f"/api/scan?coba={coba}&dari={dari}", data=data, content_type="image/jpeg").get_json()
+
+sebelum = box(-1)["last_id"]
+semua.append(scan_ke(foto(None), 1)["result"] == "ulang")
+semua.append(box(sebelum)["hasil"] == "")             # ESP32 utama tetap menunggu
+semua.append(scan_ke(foto(None), 3)["result"] == "none")   # foto terakhir: hasil akhir
+db.add_resi("SPXID07777777777X")
+semua.append(scan_ke(foto("SPXID07777777777X"), 2)["result"] == "open")   # terbaca di foto ke-2
+print(f"{'LULUS' if all(semua[-4:]) else 'GAGAL'}  foto ulang saat kode tidak terbaca")
 
 print("\nSEMUA LULUS" if all(semua) else f"\nADA YANG GAGAL: {semua}")
 raise SystemExit(0 if all(semua) else 1)
